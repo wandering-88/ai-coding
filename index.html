@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智阅空间 | AI Coding 实战作品</title>
+    <style>
+        /* 引用腾讯蓝与极简灰调 [cite: 65, 78] */
+        :root {
+            --bg-primary: #f8f9fa;
+            --bg-card: #ffffff;
+            --text-main: #2d3436;
+            --text-muted: #636e72;
+            --accent: #0052d9; /* 经典腾讯蓝  */
+            --accent-hover: #003eb3;
+            --border: #e1e4e8;
+            --shadow: 0 8px 30px rgba(0, 0, 0, 0.05);
+            --font-reader: "Georgia", "Times New Roman", "Source Han Serif SC", "SimSun", serif;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #121212;
+            --bg-card: #1e1e1e;
+            --text-main: #e0e0e0;
+            --text-muted: #a0a0a0;
+            --border: #333333;
+            --shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        * { box-sizing: border-box; transition: background 0.3s ease, color 0.3s ease; }
+
+        body {
+            margin: 0;
+            padding: 40px 20px;
+            font-family: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 860px;
+            background: var(--bg-card);
+            border-radius: 16px;
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 头部设计 [cite: 84] */
+        .header {
+            padding: 24px 32px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 { font-size: 1.25rem; margin: 0; font-weight: 600; }
+        .header span { font-size: 0.85rem; color: var(--text-muted); }
+
+        /* 交互工具栏 [cite: 77] */
+        .toolbar {
+            padding: 12px 32px;
+            background: var(--bg-primary);
+            display: flex;
+            gap: 12px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--bg-card);
+            color: var(--text-main);
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn:hover { background: var(--bg-primary); border-color: var(--accent); }
+        .btn-primary { background: var(--accent); color: #fff; border: none; }
+        .btn-primary:hover { background: var(--accent-hover); }
+
+        /* 编辑与阅读区域 [cite: 88] */
+        .content-area { padding: 32px; flex: 1; }
+
+        textarea {
+            width: 100%;
+            min-height: 400px;
+            border: none;
+            outline: none;
+            background: transparent;
+            color: var(--text-main);
+            font-size: 1.1rem;
+            line-height: 1.6;
+            resize: none;
+        }
+
+        #reader-mode {
+            display: none;
+            font-family: var(--font-reader);
+            font-size: 1.25rem;
+            line-height: 2;
+            color: var(--text-main);
+            white-space: pre-wrap;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* 底部进度 [cite: 143] */
+        .footer {
+            padding: 16px 32px;
+            font-size: 12px;
+            color: var(--text-muted);
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .progress-container { width: 100px; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+        .progress-bar { height: 100%; background: var(--accent); width: 0%; transition: width 0.3s; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="header">
+        <div>
+            <h1>智阅空间</h1>
+            <span>AI Coding Project · 沉浸式阅读辅助</span>
+        </div>
+        <button class="btn" onclick="toggleTheme()">🌓 模式切换</button>
+    </div>
+
+    <div class="toolbar">
+        <button class="btn btn-primary" id="mode-btn" onclick="toggleMode()">📖 开启沉浸阅读</button>
+        <button class="btn" onclick="adjustFontSize(1)">A+</button>
+        <button class="btn" onclick="adjustFontSize(-1)">A-</button>
+        <button class="btn" onclick="clearAll()">🗑️ 清空</button>
+    </div>
+
+    <div class="content-area">
+        <textarea id="editor" placeholder="在此输入或粘贴文章内容..."></textarea>
+        <div id="reader-mode"></div>
+    </div>
+
+    <div class="footer">
+        <div>状态: <span id="status">编辑中</span></div>
+        <div style="display: flex; align-items: center; gap: 10px;">
+            阅读进度
+            <div class="progress-container"><div class="progress-bar" id="pb"></div></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let isReaderMode = false;
+    let currentFontSize = 1.25;
+
+    // 1. 核心模式切换逻辑 [cite: 67, 72]
+    function toggleMode() {
+        const editor = document.getElementById('editor');
+        const reader = document.getElementById('reader-mode');
+        const btn = document.getElementById('mode-btn');
+        const status = document.getElementById('status');
+
+        if (!isReaderMode) {
+            if (!editor.value.trim()) return alert("请先输入内容");
+            reader.innerText = editor.value;
+            editor.style.display = 'none';
+            reader.style.display = 'block';
+            btn.innerHTML = '✏️ 返回编辑';
+            status.innerText = '沉浸阅读中';
+            document.getElementById('pb').style.width = '100%';
+        } else {
+            editor.style.display = 'block';
+            reader.style.display = 'none';
+            btn.innerHTML = '📖 开启沉浸阅读';
+            status.innerText = '编辑中';
+            document.getElementById('pb').style.width = '0%';
+        }
+        isReaderMode = !isReaderMode;
+        sendHeight(); // [cite: 68]
+    }
+
+    // 2. 视觉自定义 [cite: 78]
+    function toggleTheme() {
+        const body = document.body;
+        const isDark = body.getAttribute('data-theme') === 'dark';
+        body.setAttribute('data-theme', isDark ? 'light' : 'dark');
+    }
+
+    function adjustFontSize(delta) {
+        currentFontSize += delta * 0.1;
+        document.getElementById('reader-mode').style.fontSize = `${currentFontSize}rem`;
+        sendHeight();
+    }
+
+    function clearAll() {
+        if(confirm("确定清空吗？")) {
+            document.getElementById('editor').value = '';
+            if(isReaderMode) toggleMode();
+        }
+    }
+
+    // 3. 适配 Iframe 框架的高度通信 [cite: 69, 70]
+    function sendHeight() {
+        setTimeout(() => {
+            const height = document.documentElement.scrollHeight;
+            window.parent.postMessage({ height: height }, '*');
+        }, 100);
+    }
+
+    window.onload = sendHeight;
+    window.onresize = sendHeight;
+</script>
+
+</body>
+</html>
